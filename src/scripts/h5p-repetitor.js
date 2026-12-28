@@ -3,8 +3,45 @@ import QuestionTypeContract from '@mixins/question-type-contract.js';
 import XAPI from '@mixins/xapi.js';
 import Dictionary from '@services/dictionary.js';
 import { getSemanticsDefaults } from '@services/h5p-util.js';
-import { addMixins, callOnceVisible, extend, formatLanguageCode } from '@services/util.js';
+import { addMixins, callOnceVisible, extend, formatLanguageCode, toPlainText } from '@services/util.js';
 import { overrideContentParams } from '@services/parameter-handling.js';
+import { sanitizePreviousState } from '@services/sanitize.js';
+
+/** @constant {object} RECORD_SCHEMA Schema for sanitizing the record of a page. */
+const RECORD_SCHEMA = {
+  attempts: [{ score: 'number', maxScore: 'number', timestamp: 'string' }],
+  selectorState: { box: 'number', streak: 'number' },
+};
+
+/** @constant {object} PREVIOUS_STATE_SCHEMA Schema for sanitizing the previous state. */
+const PREVIOUS_STATE_SCHEMA = {
+  pageIndex: 'number',
+  children: [{
+    contentState: (contentState) => contentState, // Needs to be sanitized by the respective subcontent
+    wasAnswered: 'boolean',
+  }],
+  spacedRepetition: {
+    manager: {
+      // Keys are page ids
+      records: (records) => Object.fromEntries(
+        Object.entries(records ?? {})
+          .filter(([id]) => /^\d+$/.test(id))
+          .map(([id, record]) => [id, sanitizePreviousState(record, RECORD_SCHEMA) ?? {}]),
+      ),
+      roundsCompleted: 'number',
+      currentRoundNumber: 'number',
+      lastRoundCompletedAt: 'string',
+    },
+    pileIds: ['number'],
+    lastRoundResults: [{
+      id: 'number',
+      title: (title) => toPlainText(title),
+      score: 'number',
+      maxScore: 'number',
+      scoreBeyondThreshold: 'boolean',
+    }],
+  },
+};
 
 export default class Repetitor extends H5P.EventDispatcher {
   /**
@@ -37,9 +74,8 @@ export default class Repetitor extends H5P.EventDispatcher {
 
     this.contentId = contentId;
 
-    this.extras = extend({
-      previousState: {},
-    }, extras);
+    this.extras = extend({}, extras);
+    this.extras.previousState = sanitizePreviousState(this.extras.previousState, PREVIOUS_STATE_SCHEMA) ?? {};
 
     // Fill dictionary
     this.dictionary = new Dictionary();

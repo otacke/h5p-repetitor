@@ -67,6 +67,10 @@ export const extend = (target, ...sources) => {
   for (const source of sources) {
     for (const key in source) {
       if (Object.prototype.hasOwnProperty.call(source, key)) {
+        if (key === '__proto__' || key === 'constructor') {
+          continue; // Prevent prototype pollution
+        }
+
         if (typeof target[key] === 'object' && typeof source[key] === 'object') {
           extend(target[key], source[key]);
         }
