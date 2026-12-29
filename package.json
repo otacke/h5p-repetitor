@@ -1,6 +1,5 @@
 {
   "name": "h5p-repetitor",
-  "version": "1.0.0",
   "description": "Let students do spaced repetition exercises",
   "private": true,
   "scripts": {
